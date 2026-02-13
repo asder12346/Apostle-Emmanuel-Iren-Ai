@@ -7,7 +7,7 @@ const AddSermonForm: React.FC = () => {
     const navigate = useNavigate();
     const [formData, setFormData] = useState({
         title: '',
-        speaker: 'Apostle Joshua Selman',
+        speaker: 'Apostle Emmanuel Iren',
         sourceType: 'youtube', // 'youtube' | 'audio'
         url: '',
         date: new Date().toISOString().split('T')[0],

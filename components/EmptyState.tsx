@@ -9,7 +9,7 @@ const EmptyState: React.FC<EmptyStateProps> = ({ onSuggestedClick }) => {
   const suggestions = [
     { title: "Kingdom Laws", text: "Explain the biblical law of service and honor." },
     { title: "Personal Growth", text: "How do I discover my God-given purpose?" },
-    { title: "Prayer Life", text: "Apostle Selman's teaching on effective, results-driven prayer." },
+    { title: "Prayer Life", text: "Apostle Emmanuel Iren's teaching on effective, results-driven prayer." },
     { title: "Divine Favor", text: "Understanding the mystery of the favor of God." }
   ];
 
@@ -22,7 +22,7 @@ const EmptyState: React.FC<EmptyStateProps> = ({ onSuggestedClick }) => {
       </div>
 
       <h2 className="text-3xl font-black text-[var(--text-primary)] mb-4 tracking-tight uppercase">
-        Joshua Selman AI
+        Emmanuel Iren AI
       </h2>
       <p className="text-[var(--text-secondary)] mb-10 text-lg leading-relaxed max-w-lg">
         Deepen your walk with God through refined spiritual insights and verified sermon knowledge.

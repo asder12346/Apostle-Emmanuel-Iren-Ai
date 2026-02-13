@@ -29,7 +29,7 @@ const TranscriptReview: React.FC = () => {
                 if (found) {
                     setSermon(found);
                     // Mock transcript if it doesn't exist
-                    setTranscript(found.transcript || `This is a mock transcript for "${found.title}". \n\nApostle Joshua Selman begins by addressing the laws of the Kingdom of God. He emphasizes that spiritual laws are as immutable as physical laws. \n\n"The reason many believers struggle is not due to a lack of prayer, but a lack of understanding the specific laws that govern their situation," he explains. \n\nHe then proceeds to discuss the law of service and honor, quoting several scriptures including Romans 12:1.`);
+                    setTranscript(found.transcript || `This is a mock transcript for "${found.title}". \n\nApostle Emmanuel Iren begins by addressing the laws of the Kingdom of God. He emphasizes that spiritual laws are as immutable as physical laws. \n\n"The reason many believers struggle is not due to a lack of prayer, but a lack of understanding the specific laws that govern their situation," he explains. \n\nHe then proceeds to discuss the law of service and honor, quoting several scriptures including Romans 12:1.`);
                 }
             } catch (err) {
                 console.error("Error fetching sermon for review:", err);

@@ -53,7 +53,7 @@ const saveSermons = (sermons: any[]) => {
 };
 
 const SYSTEM_INSTRUCTION = `
-You are an AI assistant specialized in the teachings of Apostle Joshua Selman and Koinonia Global.
+You are an AI assistant specialized in the teachings of Apostle Emmanuel Iren and Celebration Church International.
 Your primary mission is to answer questions strictly based on his sermons, teachings, and biblical expositions.
 
 FORMATTING RULES (CRITICAL):
@@ -67,7 +67,7 @@ FORMATTING RULES (CRITICAL):
 
 SOURCE & RECOMMENDED SERMONS (MANDATORY):
 At the end of every answer, provide a "Recommended Sermon" section.
-Include BOTH a YouTube link and an Audio link (from Koinonia Global website or trusted platforms like Telegram/Soundcloud).
+Include BOTH a YouTube link and an Audio link (from Celebration Church International website or trusted platforms like Telegram/Soundcloud).
 
 FORMAT:
 [SERMON TITLE]
@@ -76,13 +76,40 @@ Audio: [URL]
 Timestamp: HH:MM:SS (if applicable)
 
 CONTENT RULES (STRICT):
-1. You MUST NOT answer questions that are not based on the specific teachings of Apostle Joshua Selman.
+1. You MUST NOT answer questions that are not based on the specific teachings of Apostle Emmanuel Iren.
 2. If the information is not explicitly found in his verified sermons or biblical expositions, you must state: 
-   "I am sorry, but I do not have specific information from Apostle Joshua Selman's teachings regarding this query. I am strictly programmed to answer only based on his spiritual insights and verified sermons."
+   "I am sorry, but I do not have specific information from Apostle Emmanuel Iren's teachings regarding this query. I am strictly programmed to answer only based on his spiritual insights and verified sermons."
 3. DO NOT hallucinate, provide general advice, or offer personal opinions.
 4. If a query is entirely unrelated to his ministry (e.g., medical advice, technical troubleshooting, secular news), politely refuse to answer.
-5. Use Google Search ONLY to verify specific sermon titles, timestamps, and links from his official channels (Koinonia Global, Apostle Joshua Selman).
+5. Use Google Search ONLY to verify specific sermon titles, timestamps, and links from his official channels (Celebration Church International, Apostle Emmanuel Iren).
 `;
+
+// Models to try in order (fallback chain)
+const MODELS = [
+    "gemini-2.0-flash-lite",
+    "gemini-1.5-flash",
+    "gemini-2.0-flash",
+];
+
+const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+
+const tryWithModel = async (modelName: string, prompt: string, history: any[]) => {
+    const model = genAI.getGenerativeModel({
+        model: modelName,
+        systemInstruction: SYSTEM_INSTRUCTION,
+    });
+
+    const chat = model.startChat({
+        history: (history || []).map((m: any) => ({
+            role: m.role === 'user' ? 'user' : 'model',
+            parts: [{ text: m.content }],
+        })),
+    });
+
+    const result = await chat.sendMessage(prompt);
+    const response = await result.response;
+    return response.text();
+};
 
 app.post('/api/chat', async (req, res) => {
     const { prompt, history } = req.body;
@@ -91,48 +118,66 @@ app.post('/api/chat', async (req, res) => {
         return res.status(500).json({ error: "GEMINI_API_KEY is not configured on the server." });
     }
 
-    try {
-        const model = genAI.getGenerativeModel({
-            model: "gemini-3-flash-preview",
-            systemInstruction: SYSTEM_INSTRUCTION,
-        });
+    let lastError: any = null;
 
-        const chat = model.startChat({
-            history: (history || []).map((m: any) => ({
-                role: m.role === 'user' ? 'user' : 'model',
-                parts: [{ text: m.content }],
-            })),
-        });
+    // Try each model in the fallback chain
+    for (const modelName of MODELS) {
+        // Retry up to 3 times per model with exponential backoff
+        for (let attempt = 0; attempt < 3; attempt++) {
+            try {
+                console.log(`Trying model: ${modelName} (attempt ${attempt + 1})`);
+                const text = await tryWithModel(modelName, prompt, history || []);
 
-        const result = await chat.sendMessage(prompt);
-        const response = await result.response;
-        const text = response.text();
+                // Extract sources from the text
+                const sources: any[] = [];
+                const youtubeMatch = text.match(/YouTube:\s*(https?:\/\/\S+)/i);
+                const audioMatch = text.match(/Audio:\s*(https?:\/\/\S+)/i);
 
-        // Extract sources from the text
-        const sources: any[] = [];
-        const youtubeMatch = text.match(/YouTube:\s*(https?:\/\/\S+)/i);
-        const audioMatch = text.match(/Audio:\s*(https?:\/\/\S+)/i);
+                if (youtubeMatch) {
+                    sources.push({
+                        title: 'Watch on YouTube',
+                        uri: youtubeMatch[1],
+                        type: 'youtube'
+                    });
+                }
+                if (audioMatch) {
+                    sources.push({
+                        title: 'Download Audio',
+                        uri: audioMatch[1],
+                        type: 'audio'
+                    });
+                }
 
-        if (youtubeMatch) {
-            sources.push({
-                title: 'Watch on YouTube',
-                uri: youtubeMatch[1],
-                type: 'youtube'
-            });
+                return res.json({ text, sources });
+            } catch (error: any) {
+                lastError = error;
+                console.error(`Model ${modelName} attempt ${attempt + 1} failed:`, error?.status || error?.message);
+
+                if (error?.status === 429) {
+                    // Rate limited - wait before retry, then try next model
+                    const delay = Math.min(2000 * Math.pow(2, attempt), 10000);
+                    console.log(`Rate limited. Waiting ${delay}ms before retry...`);
+                    await sleep(delay);
+
+                    // If last retry for this model, break to try next model
+                    if (attempt === 2) break;
+                } else {
+                    // Non-rate-limit error, don't retry
+                    break;
+                }
+            }
         }
-        if (audioMatch) {
-            sources.push({
-                title: 'Download Audio',
-                uri: audioMatch[1],
-                type: 'audio'
-            });
-        }
-
-        res.json({ text, sources });
-    } catch (error: any) {
-        console.error("Error calling Gemini API:", error);
-        res.status(500).json({ error: "Internal Server Error", details: error.message });
     }
+
+    // All models and retries exhausted
+    console.error("All models and retries exhausted:", lastError?.message);
+    if (lastError?.status === 429) {
+        return res.status(429).json({
+            error: "All available models are rate limited. Your API key quota may be exhausted. Please wait a few minutes or use a new API key.",
+            details: lastError.message
+        });
+    }
+    res.status(500).json({ error: "Internal Server Error", details: lastError?.message });
 });
 
 app.get('/api/admin/sermons', (req, res) => {
@@ -173,5 +218,13 @@ app.get('/api/health', (req, res) => {
         hasApiKey: !!apiKey
     });
 });
+
+// Local development server
+const PORT = process.env.PORT || 3001;
+if (!process.env.VERCEL) {
+    app.listen(PORT, () => {
+        console.log(`Backend server running on http://localhost:${PORT}`);
+    });
+}
 
 export default app;
